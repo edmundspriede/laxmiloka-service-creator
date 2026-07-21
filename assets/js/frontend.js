@@ -289,6 +289,13 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 			if ( ! date || state.form.daysOff.includes( date ) ) {
 				return;
 			}
+			// Only future dates: reject anything before today. ISO date strings
+			// (YYYY-MM-DD) compare chronologically as plain strings.
+			if ( date < state.minDayOff ) {
+				state.error = 'Days off must be a future date.';
+				return;
+			}
+			state.error = '';
 			state.form.daysOff = [ ...state.form.daysOff, date ].sort();
 			state.newDayOff = '';
 		},

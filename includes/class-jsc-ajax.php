@@ -259,15 +259,6 @@ class JSC_Ajax {
 	}
 
 	/**
-	 * JetEngine relation ID linking the current user (parent) to their
-	 * provider Astrologer post(s) (children). Same relation the listing plugin
-	 * reads (default 120). Filterable to match your JetEngine setup.
-	 */
-	private function provider_relation_id() {
-		return (int) apply_filters( 'jsc/provider_relation_id', 120 );
-	}
-
-	/**
 	 * JetEngine relation ID linking a provider Astrologer (parent) to the
 	 * services they offer (child products). Default 121. Filterable.
 	 */
@@ -276,52 +267,15 @@ class JSC_Ajax {
 	}
 
 	/**
-	 * Resolve the current user's provider (Astrologer) post IDs — the children
-	 * of the provider relation where the user is the parent. Mirrors the
-	 * resolution used by Laxmiloka Service Listing so a new service is attached
-	 * to the same Astrologer the listing reads from.
+	 * Resolve the current user's provider (Astrologer) post IDs. Delegates to
+	 * the shared resolver on JSC_Plugin so the shortcode gate and this endpoint
+	 * stay in sync.
 	 *
 	 * @param int $user_id
 	 * @return int[]
 	 */
 	private function get_provider_ids( $user_id ) {
-		$user_id = absint( $user_id );
-		$rel_id  = $this->provider_relation_id();
-		$ids     = array();
-
-		if ( ! $user_id ) {
-			return $ids;
-		}
-
-		// Preferred path: JetEngine relations API.
-		if ( function_exists( 'jet_engine' ) && isset( jet_engine()->relations ) ) {
-			$relation = jet_engine()->relations->get_active_relations( $rel_id );
-			if ( $relation && method_exists( $relation, 'get_children' ) ) {
-				// User is the parent; Astrologers are the children.
-				$children = $relation->get_children( $user_id, 'ids' );
-				$ids      = array_filter( array_map( 'absint', (array) $children ) );
-			}
-		}
-
-		// Fallback: read the relation table directly (wp_jet_rel_{id}).
-		if ( empty( $ids ) ) {
-			global $wpdb;
-			$table = $wpdb->prefix . 'jet_rel_' . $rel_id; // $rel_id is an int.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ) {
-				$rows = $wpdb->get_col(
-					$wpdb->prepare(
-						"SELECT child_object_id FROM `{$table}` WHERE parent_object_id = %d",
-						$user_id
-					)
-				);
-				$ids = array_filter( array_map( 'absint', (array) $rows ) );
-			}
-		}
-
-		$ids = array_values( array_unique( $ids ) );
-
-		return apply_filters( 'jsc/provider_ids', $ids, $user_id, $rel_id );
+		return JSC_Plugin::get_provider_ids( $user_id );
 	}
 
 	/**

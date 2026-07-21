@@ -68,12 +68,76 @@ final class JSC_Plugin {
 	}
 
 	/**
+	 * JetEngine relation ID linking the current user (parent) to their
+	 * provider Astrologer post(s) (children). Same relation the listing plugin
+	 * reads (default 120). Filterable to match your JetEngine setup.
+	 */
+	public static function provider_relation_id() {
+		return (int) apply_filters( 'jsc/provider_relation_id', 120 );
+	}
+
+	/**
+	 * Resolve the current user's provider (Astrologer) post IDs — the children
+	 * of the provider relation where the user is the parent. Mirrors the
+	 * resolution used by Laxmiloka Service Listing.
+	 *
+	 * @param int $user_id
+	 * @return int[]
+	 */
+	public static function get_provider_ids( $user_id ) {
+		$user_id = absint( $user_id );
+		$rel_id  = self::provider_relation_id();
+		$ids     = array();
+
+		if ( ! $user_id ) {
+			return $ids;
+		}
+
+		// Preferred path: JetEngine relations API.
+		if ( function_exists( 'jet_engine' ) && isset( jet_engine()->relations ) ) {
+			$relation = jet_engine()->relations->get_active_relations( $rel_id );
+			if ( $relation && method_exists( $relation, 'get_children' ) ) {
+				// User is the parent; Astrologers are the children.
+				$children = $relation->get_children( $user_id, 'ids' );
+				$ids      = array_filter( array_map( 'absint', (array) $children ) );
+			}
+		}
+
+		// Fallback: read the relation table directly (wp_jet_rel_{id}).
+		if ( empty( $ids ) ) {
+			global $wpdb;
+			$table = $wpdb->prefix . 'jet_rel_' . $rel_id; // $rel_id is an int.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ) {
+				$rows = $wpdb->get_col(
+					$wpdb->prepare(
+						"SELECT child_object_id FROM `{$table}` WHERE parent_object_id = %d",
+						$user_id
+					)
+				);
+				$ids = array_filter( array_map( 'absint', (array) $rows ) );
+			}
+		}
+
+		$ids = array_values( array_unique( $ids ) );
+
+		return apply_filters( 'jsc/provider_ids', $ids, $user_id, $rel_id );
+	}
+
+	/**
 	 * Shortcode renderer.
 	 */
 	public function render_shortcode() {
 
 		if ( ! current_user_can( apply_filters( 'jsc/required_capability', 'publish_products' ) ) ) {
 			return '<p class="jsc-no-access">' . esc_html__( 'You do not have permission to create services.', 'jet-service-creator' ) . '</p>';
+		}
+
+		// The user must be linked to a provider (Astrologer) — a child of the
+		// provider relation (120) where the user is the parent. No provider,
+		// no form.
+		if ( empty( self::get_provider_ids( get_current_user_id() ) ) ) {
+			return '<p class="jsc-not-provider">' . esc_html__( 'user is not registered as provider', 'jet-service-creator' ) . '</p>';
 		}
 
 		wp_enqueue_script_module( 'jsc-frontend' );
@@ -108,6 +172,7 @@ final class JSC_Plugin {
 				'specsLoaded' => false,
 				'search'      => '',
 				'newDayOff'   => '',
+				'minDayOff'   => current_time( 'Y-m-d' ), // Days off must be today or later.
 				'timeFormat'  => '12', // '12' = am/pm, '24' = 24-hour.
 				'form'        => array(
 					'name'         => '',
@@ -391,9 +456,10 @@ final class JSC_Plugin {
 					<div class="jsc-daysoff">
 						<div class="jsc-daysoff__add">
 							<input type="date"
+								data-wp-bind--min="state.minDayOff"
 								data-wp-bind--value="state.newDayOff"
 								data-wp-on--input="actions.updateNewDayOff">
-							<button type="button" class="jsc-btn" data-wp-on--click="actions.addDayOff"><?php esc_html_e( 'Add day off', 'jet-service-creator' ); ?></button>
+							<button type="button" class="jsc-btn jsc-btn-adddayoff" data-wp-on--click="actions.addDayOff"><?php esc_html_e( 'Add day off', 'jet-service-creator' ); ?></button>
 						</div>
 						<ul class="jsc-daysoff__list">
 							<template data-wp-each--dayoff="state.form.daysOff">
