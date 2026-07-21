@@ -30,6 +30,16 @@
 	padding : 2%;
 }
 
+
+.jsc-form input {
+    
+        padding: 9px 15px 9px 15px !important;
+}
+
+.jsc-form select {
+    border-style: none;
+} 
+
 /* Reveal: these rules only exist once this stylesheet has loaded,
    and .is-ready is only added once the JS module has hydrated. */
 .jsc-form.is-ready .jsc-ui {
@@ -92,6 +102,7 @@
 
 .jsc-steps__item.is-done .jsc-steps__num {
 	background: var(--e-global-color-4bd6cdc);
+        border-style: none !important;
 	color: #fff;
 }
 
@@ -119,6 +130,24 @@
 .jsc-page {
 
 	padding: 24px;
+
+	/* Step fade. FADE_MS in assets/js/frontend.js must match this duration. */
+	transition: opacity 150ms ease;
+}
+
+.jsc-wizard.is-fading .jsc-page {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.jsc-page {
+		transition: none;
+	}
+
+	/* Skip the fade entirely rather than blanking the step for 150ms. */
+	.jsc-wizard.is-fading .jsc-page {
+		opacity: 1;
+	}
 }
 
 .jsc-page__title {
@@ -131,23 +160,15 @@
 	font-size: 15px;
 }
 
-.jsc-subtitle-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	flex-wrap: wrap;
-}
-
-.jsc-subtitle-row .jsc-subtitle {
-	margin: 24px 0 8px;
-}
-
-.jsc-timeformat {
+/* Segmented control; sits in the same row as Duration / Booking range. It also
+   carries .jsc-field__label for the label spacing that lines it up with the
+   inputs beside it — hence the extra specificity here, so that rule's
+   `display: block` (declared later in this file) can't drop the flex gap. */
+.jsc-form .jsc-timeformat {
 	display: inline-flex;
 	gap: 4px;
-	padding: 3px;
-	margin-bottom: 10px;
+	padding: 4px;
+	box-sizing: border-box;
 }
 
 .jsc-timeformat__btn {
@@ -297,7 +318,7 @@
 	color: var(--jsc-muted);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
-		font-family: Figrtee, Sans-serif;
+	font-family: Figtree, Sans-serif;
 }
 
 .jsc-duallist__count {
@@ -310,13 +331,13 @@
 	font-size: 11px;
 	text-align: center;
 	letter-spacing: 0;
-	font-family: Figrtee, Sans-serif;
+	font-family: Figtree, Sans-serif;
 }
 
 .jsc-list {
 	list-style: none;
 	margin: 0;
-	padding: 6px;
+	padding: 0px;
 	min-height: 120px;
 	max-height: min(300px, 45vh);
 	overflow-y: auto;
@@ -335,8 +356,8 @@
 	border-radius: 4px;
 }
 
-.jsc-list--selected {
-	background: #eef5fb;
+.jsc-list--selected .jsc-list__item {
+	background: #e3f7e7;
 }
 
 .jsc-list__item {
@@ -350,7 +371,7 @@
 	background: var(--jsc-bg-soft);
 	cursor: pointer;
 	user-select: none;
-	font-family: Figrtee, Sans-serif;
+	font-family: Figtree, Sans-serif;
 	font-size: 14px;
 	font-weight: 500;
 }
@@ -384,9 +405,7 @@
 	align-items: center;
 	gap: 10px;
 	padding: 6px 10px;
-	border: 1px solid var(--jsc-border);
-	border-radius: 6px;
-	background: var(--jsc-bg-soft);
+	
 }
 
 .jsc-day.is-off {
@@ -509,10 +528,9 @@
 }
 
 .jsc-error {
-	margin: 0 0 16px;
+	margin: 0 0 16px 20px;
 	padding: 10px 14px;
 	border-radius: 6px;
-	border: 1px solid var(--jsc-error);
 	background: #fcf0f1;
 	color: var(--jsc-error);
 }

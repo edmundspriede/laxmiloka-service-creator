@@ -41,7 +41,7 @@ final class JSC_Plugin {
 
 	public function __construct() {
 		add_action( 'init', array( $this, 'register_assets' ) );
-		add_shortcode( 'jet_service_creator', array( $this, 'render_shortcode' ) );
+		add_shortcode( 'laxmiloka_service_creator', array( $this, 'render_shortcode' ) );
 
 		new JSC_Ajax();
 	}
@@ -162,6 +162,7 @@ final class JSC_Plugin {
 				'nonce'       => wp_create_nonce( 'jsc_nonce' ),
 				'page'        => 1,
 				'ready'       => false,
+				'fading'      => false, // True while a page swap is fading out.
 				'loading'     => false,
 				'error'       => '',
 				'created'     => false,
@@ -265,7 +266,8 @@ final class JSC_Plugin {
 				</p>
 			</div>
 
-			<div class="jsc-wizard" data-wp-bind--hidden="state.created">
+			<div class="jsc-wizard" data-wp-bind--hidden="state.created"
+				data-wp-class--is-fading="state.fading">
 
 				<!-- Step header -->
 				<ol class="jsc-steps">
@@ -409,19 +411,21 @@ final class JSC_Plugin {
 								data-wp-bind--value="state.form.bookingRange"
 								data-wp-on--input="actions.updateField">
 						</label>
+
+						<label class="jsc-field jsc-field--narrow">
+							<span class="jsc-field__label"><?php esc_html_e( 'Time format', 'jet-service-creator' ); ?></span>
+							<div class="jsc-timeformat jsc-field__label" role="group" aria-label="<?php esc_attr_e( 'Time format', 'jet-service-creator' ); ?>">
+								<button type="button" class="jsc-timeformat__btn" data-format="12"
+									data-wp-class--is-active="state.is12h"
+									data-wp-on--click="actions.setTimeFormat"><?php esc_html_e( '12 hrs', 'jet-service-creator' ); ?></button>
+								<button type="button" class="jsc-timeformat__btn" data-format="24"
+									data-wp-class--is-active="state.is24h"
+									data-wp-on--click="actions.setTimeFormat"><?php esc_html_e( '24 hrs', 'jet-service-creator' ); ?></button>
+							</div>
+						</label>
 					</div>
 
-					<div class="jsc-subtitle-row">
-						<h4 class="jsc-subtitle"><?php esc_html_e( 'Working days & hours', 'jet-service-creator' ); ?></h4>
-						<div class="jsc-timeformat" role="group" aria-label="<?php esc_attr_e( 'Time format', 'jet-service-creator' ); ?>">
-							<button type="button" class="jsc-timeformat__btn" data-format="12"
-								data-wp-class--is-active="state.is12h"
-								data-wp-on--click="actions.setTimeFormat"><?php esc_html_e( '12 hrs', 'jet-service-creator' ); ?></button>
-							<button type="button" class="jsc-timeformat__btn" data-format="24"
-								data-wp-class--is-active="state.is24h"
-								data-wp-on--click="actions.setTimeFormat"><?php esc_html_e( '24 hrs', 'jet-service-creator' ); ?></button>
-						</div>
-					</div>
+					<h4 class="jsc-subtitle"><?php esc_html_e( 'Working days & hours', 'jet-service-creator' ); ?></h4>
 					<div class="jsc-days">
 						<?php foreach ( self::$weekdays as $key => $label ) : ?>
 							<div class="jsc-day" data-wp-class--is-off="!state.form.days.<?php echo esc_attr( $key ); ?>.enabled">
@@ -434,8 +438,9 @@ final class JSC_Plugin {
 								<select class="jsc-time" data-day="<?php echo esc_attr( $key ); ?>" data-bound="from"
 									data-wp-bind--value="state.form.days.<?php echo esc_attr( $key ); ?>.from"
 									data-wp-bind--disabled="!state.form.days.<?php echo esc_attr( $key ); ?>.enabled"
+									data-wp-watch="callbacks.syncTime"
 									data-wp-on--change="actions.updateDayTime">
-									<template data-wp-each--slot="state.timeSlots">
+									<template data-wp-each--slot="state.timeSlots" data-wp-each-key="context.slot.value">
 										<option data-wp-bind--value="context.slot.value" data-wp-text="context.slot.label"></option>
 									</template>
 								</select>
@@ -443,8 +448,9 @@ final class JSC_Plugin {
 								<select class="jsc-time" data-day="<?php echo esc_attr( $key ); ?>" data-bound="to"
 									data-wp-bind--value="state.form.days.<?php echo esc_attr( $key ); ?>.to"
 									data-wp-bind--disabled="!state.form.days.<?php echo esc_attr( $key ); ?>.enabled"
+									data-wp-watch="callbacks.syncTime"
 									data-wp-on--change="actions.updateDayTime">
-									<template data-wp-each--slot="state.timeSlots">
+									<template data-wp-each--slot="state.timeSlots" data-wp-each-key="context.slot.value">
 										<option data-wp-bind--value="context.slot.value" data-wp-text="context.slot.label"></option>
 									</template>
 								</select>

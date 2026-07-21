@@ -18,6 +18,9 @@ const slugify = ( value ) =>
 
 const PAGES = 5;
 
+/* Page fade. Keep in sync with the .jsc-page transition in frontend.css. */
+const FADE_MS = 150;
+
 /* Time selector: canonical values are always 24h "HH:MM"; only the
    displayed labels switch between 24h and 12h (am/pm). Fixed-step
    <select> options make the picker work identically in every browser,
@@ -96,6 +99,32 @@ function validatePage( page, root ) {
 
 	const custom = CUSTOM_RULES[ page ];
 	return custom ? custom() : '';
+}
+
+/**
+ * Move to another page, fading the current one out and the next one in.
+ *
+ * Pages are toggled with `hidden` (display:none), which can't be
+ * transitioned — so the swap happens while everything is at opacity 0.
+ * The two rAFs matter: they let the browser paint the incoming page at
+ * opacity 0 before .is-fading is dropped. Clear it any sooner and the page
+ * is already opaque on first paint, so it pops in instead of fading.
+ */
+function fadeToPage( target ) {
+	if ( state.fading || target === state.page ) {
+		return;
+	}
+
+	state.fading = true;
+
+	setTimeout( () => {
+		state.page = target;
+		requestAnimationFrame( () =>
+			requestAnimationFrame( () => {
+				state.fading = false;
+			} )
+		);
+	}, FADE_MS );
 }
 
 const { state, actions, callbacks } = store( 'jet-service-creator', {
@@ -193,12 +222,12 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 				return;
 			}
 
-			state.page = Math.min( PAGES, state.page + 1 );
+			fadeToPage( Math.min( PAGES, state.page + 1 ) );
 		},
 
 		prev() {
 			state.error = '';
-			state.page = Math.max( 1, state.page - 1 );
+			fadeToPage( Math.max( 1, state.page - 1 ) );
 		},
 
 		reset() {
@@ -267,6 +296,12 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 		setTimeFormat() {
 			const { ref } = getElement();
 			state.timeFormat = ref.dataset.format;
+
+			// Reset every day back to the 09:00–17:00 default on format change.
+			Object.values( state.form.days ).forEach( ( d ) => {
+				d.from = '09:00';
+				d.to = '17:00';
+			} );
 		},
 
 		toggleDay() {
@@ -314,7 +349,7 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 			for ( let p = 1; p < PAGES; p++ ) {
 				const err = validatePage( p, root );
 				if ( err ) {
-					state.page = p;
+					fadeToPage( p );
 					state.error = err;
 					return;
 				}
@@ -367,6 +402,27 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 	},
 
 	callbacks: {
+		/*
+		 * Keep a time <select> showing what state actually holds.
+		 *
+		 * Switching the format rebuilds every <option> (the labels change),
+		 * and a <select> whose options are replaced falls back to the first
+		 * one — 00:00. data-wp-bind--value can't recover from that on its
+		 * own: the bound string is the same before and after ("09:00"), so
+		 * it sees no change to react to. Re-assert it here, which runs
+		 * after the options have been re-rendered.
+		 */
+		syncTime() {
+			const { ref } = getElement();
+			const value = state.form.days[ ref.dataset.day ][ ref.dataset.bound ];
+
+			void state.timeFormat; // Dependency: re-run when the format switches.
+
+			if ( ref.value !== value ) {
+				ref.value = value;
+			}
+		},
+
 		/*
 		 * Runs once on hydration. Adds .is-ready (via data-wp-class) — the
 		 * actual reveal is done by rules in frontend.css, so the form only
