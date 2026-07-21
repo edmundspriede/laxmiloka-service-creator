@@ -1,12 +1,12 @@
 <?php
 /**
- * Plugin Name:       Jet Service Creator
+ * Plugin Name:       Laxmiloka Service Creator
  * Description:       Multi-step frontend form (Interactivity API) that creates JetAppointments services as WooCommerce products via admin-ajax.
  * Version:           1.0.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Ed
- * Text Domain:       jet-service-creator
+ * Text Domain:       laxmiloka-service-creator
  *
  * Usage: place the [jet_service_creator] shortcode on any page.
  */
@@ -53,7 +53,9 @@ final class JSC_Plugin {
 		wp_register_script_module(
 			'jsc-frontend',
 			JSC_URL . 'assets/js/frontend.js',
-			array( '@wordpress/interactivity' ),
+			// lpn-popups: shared Laxmiloka Popup Notifications store, declared so
+			// it is guaranteed to load before this module raises popups.
+			array( '@wordpress/interactivity', 'lpn-popups' ),
 			JSC_VERSION
 		);
 
@@ -99,14 +101,14 @@ final class JSC_Plugin {
 				'loading'     => false,
 				'error'       => '',
 				'created'     => false,
-				'createdLink' => '',
-				'createdEdit' => '',
+				'createdLink' => '/account/manage-services',
 				'slugTouched' => false,
 				'available'   => array(), // Speciality terms not yet picked (loaded via admin-ajax).
 				'selected'    => array(), // Speciality terms picked.
 				'specsLoaded' => false,
 				'search'      => '',
 				'newDayOff'   => '',
+				'timeFormat'  => '12', // '12' = am/pm, '24' = 24-hour.
 				'form'        => array(
 					'name'         => '',
 					'slug'         => '',
@@ -190,10 +192,10 @@ final class JSC_Plugin {
 			<!-- Success panel -->
 			<div class="jsc-success" data-wp-bind--hidden="!state.created">
 				<h3><?php esc_html_e( 'Service created', 'jet-service-creator' ); ?></h3>
-				<p><?php esc_html_e( 'The appointment product has been added to WooCommerce.', 'jet-service-creator' ); ?></p>
+				<p><?php esc_html_e( 'The appointment product has been added.', 'jet-service-creator' ); ?></p>
 				<p class="jsc-success__links">
-					<a class="jsc-btn jsc-btn--primary" data-wp-bind--href="state.createdLink" target="_blank" rel="noopener"><?php esc_html_e( 'View service', 'jet-service-creator' ); ?></a>
-					<a class="jsc-btn" data-wp-bind--href="state.createdEdit" target="_blank" rel="noopener"><?php esc_html_e( 'Edit in admin', 'jet-service-creator' ); ?></a>
+					<a class="jsc-btn jsc-btn--primary" data-wp-bind--href="state.createdLink" target="_blank" rel="noopener"><?php esc_html_e( 'Manage Services', 'jet-service-creator' ); ?></a>
+					
 					<button type="button" class="jsc-btn" data-wp-on--click="actions.reset"><?php esc_html_e( 'Create another', 'jet-service-creator' ); ?></button>
 				</p>
 			</div>
@@ -314,7 +316,7 @@ final class JSC_Plugin {
 							data-wp-bind--value="state.form.price"
 							data-wp-on--input="actions.updateField"
 							placeholder="0.00">
-						<span class="jsc-field__hint"><?php esc_html_e( 'Used as the WooCommerce regular price of the appointment product.', 'jet-service-creator' ); ?></span>
+						<span class="jsc-field__hint"><?php esc_html_e( 'Set price for your service or product', 'jet-service-creator' ); ?></span>
 					</label>
 				</section>
 
@@ -344,7 +346,17 @@ final class JSC_Plugin {
 						</label>
 					</div>
 
-					<h4 class="jsc-subtitle"><?php esc_html_e( 'Working days & hours', 'jet-service-creator' ); ?></h4>
+					<div class="jsc-subtitle-row">
+						<h4 class="jsc-subtitle"><?php esc_html_e( 'Working days & hours', 'jet-service-creator' ); ?></h4>
+						<div class="jsc-timeformat" role="group" aria-label="<?php esc_attr_e( 'Time format', 'jet-service-creator' ); ?>">
+							<button type="button" class="jsc-timeformat__btn" data-format="12"
+								data-wp-class--is-active="state.is12h"
+								data-wp-on--click="actions.setTimeFormat"><?php esc_html_e( '12 hrs', 'jet-service-creator' ); ?></button>
+							<button type="button" class="jsc-timeformat__btn" data-format="24"
+								data-wp-class--is-active="state.is24h"
+								data-wp-on--click="actions.setTimeFormat"><?php esc_html_e( '24 hrs', 'jet-service-creator' ); ?></button>
+						</div>
+					</div>
 					<div class="jsc-days">
 						<?php foreach ( self::$weekdays as $key => $label ) : ?>
 							<div class="jsc-day" data-wp-class--is-off="!state.form.days.<?php echo esc_attr( $key ); ?>.enabled">
@@ -354,15 +366,23 @@ final class JSC_Plugin {
 										data-wp-on--change="actions.toggleDay">
 									<span><?php echo esc_html( $label ); ?></span>
 								</label>
-								<input type="time" data-day="<?php echo esc_attr( $key ); ?>" data-bound="from"
+								<select class="jsc-time" data-day="<?php echo esc_attr( $key ); ?>" data-bound="from"
 									data-wp-bind--value="state.form.days.<?php echo esc_attr( $key ); ?>.from"
 									data-wp-bind--disabled="!state.form.days.<?php echo esc_attr( $key ); ?>.enabled"
-									data-wp-on--input="actions.updateDayTime">
+									data-wp-on--change="actions.updateDayTime">
+									<template data-wp-each--slot="state.timeSlots">
+										<option data-wp-bind--value="context.slot.value" data-wp-text="context.slot.label"></option>
+									</template>
+								</select>
 								<span class="jsc-day__sep">&ndash;</span>
-								<input type="time" data-day="<?php echo esc_attr( $key ); ?>" data-bound="to"
+								<select class="jsc-time" data-day="<?php echo esc_attr( $key ); ?>" data-bound="to"
 									data-wp-bind--value="state.form.days.<?php echo esc_attr( $key ); ?>.to"
 									data-wp-bind--disabled="!state.form.days.<?php echo esc_attr( $key ); ?>.enabled"
-									data-wp-on--input="actions.updateDayTime">
+									data-wp-on--change="actions.updateDayTime">
+									<template data-wp-each--slot="state.timeSlots">
+										<option data-wp-bind--value="context.slot.value" data-wp-text="context.slot.label"></option>
+									</template>
+								</select>
 							</div>
 						<?php endforeach; ?>
 					</div>
@@ -425,7 +445,7 @@ final class JSC_Plugin {
 
 				<!-- Footer nav -->
 				<div class="jsc-nav">
-					<button type="button" class="jsc-btn" data-wp-on--click="actions.prev" data-wp-bind--disabled="state.isPage1"><?php esc_html_e( 'Back', 'jet-service-creator' ); ?></button>
+					<button type="button" class="jsc-btn jsc-btn-back" data-wp-on--click="actions.prev" data-wp-bind--hidden="state.isPage1"><?php esc_html_e( 'Back', 'jet-service-creator' ); ?></button>
 					<button type="button" class="jsc-btn jsc-btn--primary" data-wp-on--click="actions.next" data-wp-bind--hidden="state.isPage5"><?php esc_html_e( 'Next', 'jet-service-creator' ); ?></button>
 					<button type="button" class="jsc-btn jsc-btn--primary" data-wp-on--click="actions.submit" data-wp-bind--hidden="!state.isPage5" data-wp-bind--disabled="state.loading">
 						<span data-wp-bind--hidden="state.loading"><?php esc_html_e( 'Create service', 'jet-service-creator' ); ?></span>

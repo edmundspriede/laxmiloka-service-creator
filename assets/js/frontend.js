@@ -4,6 +4,11 @@
  */
 import { store, getElement, getContext } from '@wordpress/interactivity';
 
+// Shared Laxmiloka Popup Notifications store (namespace only — no import
+// needed; the lpn-popups module is enqueued globally and declared as a
+// dependency of this script module so it is always present).
+const popups = store( 'laxmiloka/popups' );
+
 const slugify = ( value ) =>
 	value
 		.toLowerCase()
@@ -12,6 +17,27 @@ const slugify = ( value ) =>
 		.replace( /^-+|-+$/g, '' );
 
 const PAGES = 5;
+
+/* Time selector: canonical values are always 24h "HH:MM"; only the
+   displayed labels switch between 24h and 12h (am/pm). Fixed-step
+   <select> options make the picker work identically in every browser,
+   including Safari (which has no reliable native <input type="time">). */
+const TIME_STEP = 15; // minutes between options
+
+const pad2 = ( n ) => String( n ).padStart( 2, '0' );
+
+function formatTime( hhmm, use12 ) {
+	if ( ! hhmm ) {
+		return '';
+	}
+	const [ h, m ] = hhmm.split( ':' ).map( Number );
+	if ( ! use12 ) {
+		return pad2( h ) + ':' + pad2( m );
+	}
+	const period = h < 12 ? 'AM' : 'PM';
+	const hour12 = h % 12 || 12;
+	return hour12 + ':' + pad2( m ) + ' ' + period;
+}
 
 /**
  * Page-level rules that can't be expressed with a `required` attribute.
@@ -91,6 +117,21 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 			return ( ( state.page - 1 ) / ( PAGES - 1 ) ) * 100 + '%';
 		},
 
+		/* ---- time format switcher ---- */
+		get is12h() { return state.timeFormat === '12'; },
+		get is24h() { return state.timeFormat !== '12'; },
+
+		/* Options for every day's time <select>, relabelled on format change. */
+		get timeSlots() {
+			const use12 = state.timeFormat === '12';
+			const slots = [];
+			for ( let mins = 0; mins < 24 * 60; mins += TIME_STEP ) {
+				const value = pad2( Math.floor( mins / 60 ) ) + ':' + pad2( mins % 60 );
+				slots.push( { value, label: formatTime( value, use12 ) } );
+			}
+			return slots;
+		},
+
 		/* ---- dual list helpers ---- */
 		get filteredAvailable() {
 			const q = state.search.trim().toLowerCase();
@@ -127,9 +168,13 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 		},
 		get reviewBookingRange() { return state.form.bookingRange + ' days'; },
 		get reviewDays() {
+			const use12 = state.timeFormat === '12';
 			const parts = Object.values( state.form.days )
 				.filter( ( d ) => d.enabled )
-				.map( ( d ) => `${ d.label } ${ d.from }–${ d.to }` );
+				.map(
+					( d ) =>
+						`${ d.label } ${ formatTime( d.from, use12 ) }–${ formatTime( d.to, use12 ) }`
+				);
 			return parts.join( ', ' ) || '—';
 		},
 		get reviewDaysOff() { return state.form.daysOff.join( ', ' ) || '—'; },
@@ -219,6 +264,11 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 		},
 
 		/* ---- schedule ---- */
+		setTimeFormat() {
+			const { ref } = getElement();
+			state.timeFormat = ref.dataset.format;
+		},
+
 		toggleDay() {
 			const { ref } = getElement();
 			state.form.days[ ref.dataset.day ].enabled = ref.checked;
@@ -291,12 +341,18 @@ const { state, actions, callbacks } = store( 'jet-service-creator', {
 					state.created = true;
 					state.createdLink = json.data.link || '#';
 					state.createdEdit = json.data.edit || '#';
+					popups.actions.success(
+						( json.data && json.data.message ) ||
+							'Service created successfully.'
+					);
 				} else {
 					state.error =
 						( json.data && json.data.message ) || 'Something went wrong.';
+					popups.actions.error( state.error );
 				}
 			} catch ( e ) {
 				state.error = 'Request failed. Please try again.';
+				popups.actions.error( state.error );
 			} finally {
 				state.loading = false;
 			}

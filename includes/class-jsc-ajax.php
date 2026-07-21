@@ -201,6 +201,9 @@ class JSC_Ajax {
 			wp_set_object_terms( $product_id, $specialities, $taxonomy );
 		}
 
+		// ---- Link the service to the provider (Astrologer) ------------------.
+		$this->link_service_to_provider( $product_id );
+
 		// ---- JetAppointments service meta -----------------------------------.
 		/*
 		 * JetAppointments (WooCommerce mode) reads per-service schedule settings
@@ -253,6 +256,108 @@ class JSC_Ajax {
 				'edit' => get_edit_post_link( $product_id, 'raw' ),
 			)
 		);
+	}
+
+	/**
+	 * JetEngine relation ID linking the current user (parent) to their
+	 * provider Astrologer post(s) (children). Same relation the listing plugin
+	 * reads (default 120). Filterable to match your JetEngine setup.
+	 */
+	private function provider_relation_id() {
+		return (int) apply_filters( 'jsc/provider_relation_id', 120 );
+	}
+
+	/**
+	 * JetEngine relation ID linking a provider Astrologer (parent) to the
+	 * services they offer (child products). Default 121. Filterable.
+	 */
+	private function service_provider_relation_id() {
+		return (int) apply_filters( 'jsc/service_provider_relation_id', 121 );
+	}
+
+	/**
+	 * Resolve the current user's provider (Astrologer) post IDs — the children
+	 * of the provider relation where the user is the parent. Mirrors the
+	 * resolution used by Laxmiloka Service Listing so a new service is attached
+	 * to the same Astrologer the listing reads from.
+	 *
+	 * @param int $user_id
+	 * @return int[]
+	 */
+	private function get_provider_ids( $user_id ) {
+		$user_id = absint( $user_id );
+		$rel_id  = $this->provider_relation_id();
+		$ids     = array();
+
+		if ( ! $user_id ) {
+			return $ids;
+		}
+
+		// Preferred path: JetEngine relations API.
+		if ( function_exists( 'jet_engine' ) && isset( jet_engine()->relations ) ) {
+			$relation = jet_engine()->relations->get_active_relations( $rel_id );
+			if ( $relation && method_exists( $relation, 'get_children' ) ) {
+				// User is the parent; Astrologers are the children.
+				$children = $relation->get_children( $user_id, 'ids' );
+				$ids      = array_filter( array_map( 'absint', (array) $children ) );
+			}
+		}
+
+		// Fallback: read the relation table directly (wp_jet_rel_{id}).
+		if ( empty( $ids ) ) {
+			global $wpdb;
+			$table = $wpdb->prefix . 'jet_rel_' . $rel_id; // $rel_id is an int.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ) {
+				$rows = $wpdb->get_col(
+					$wpdb->prepare(
+						"SELECT child_object_id FROM `{$table}` WHERE parent_object_id = %d",
+						$user_id
+					)
+				);
+				$ids = array_filter( array_map( 'absint', (array) $rows ) );
+			}
+		}
+
+		$ids = array_values( array_unique( $ids ) );
+
+		return apply_filters( 'jsc/provider_ids', $ids, $user_id, $rel_id );
+	}
+
+	/**
+	 * Attach the freshly created service (product) to the current user's
+	 * provider Astrologer(s) via the JetEngine relation — the Astrologer is the
+	 * parent, the service product is the child. Uses the relations API so the
+	 * per-relation table, rel_id column, single parent/child rules and cache are
+	 * all handled correctly.
+	 *
+	 * @param int $product_id
+	 */
+	private function link_service_to_provider( $product_id ) {
+		$product_id   = absint( $product_id );
+		$rel_id       = $this->service_provider_relation_id();
+		$provider_ids = $this->get_provider_ids( get_current_user_id() );
+
+		if ( ! $product_id || ! $rel_id || empty( $provider_ids ) ) {
+			return;
+		}
+
+		if ( ! function_exists( 'jet_engine' ) || ! isset( jet_engine()->relations ) ) {
+			return;
+		}
+
+		$relation = jet_engine()->relations->get_active_relations( $rel_id );
+
+		if ( ! $relation || ! method_exists( $relation, 'update' ) ) {
+			return;
+		}
+
+		foreach ( $provider_ids as $provider_id ) {
+			// Astrologer (parent) → Service product (child).
+			$relation->update( $provider_id, $product_id );
+		}
+
+		do_action( 'jsc/service_linked_to_provider', $product_id, $provider_ids, $rel_id );
 	}
 
 	/**

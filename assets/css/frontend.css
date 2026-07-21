@@ -7,6 +7,7 @@
 	--jsc-bg: #ffffff;
 	--jsc-bg-soft: #f6f7f8;
 	--jsc-text: #1d2327;
+        --jsc-grey: #848485;
 	--jsc-muted: #646970;
 	--jsc-error: var(--e-global-color-ca61f6c);
 	--jsc-success: #1a7f37;
@@ -83,8 +84,10 @@
 }
 
 
+
 .jsc-steps__item.is-active .jsc-steps__num {
-     border-color: var(--e-global-color-4bd6cdc) !important;
+      background-color: var(--jsc-accent);
+      border-style: none;
 }
 
 .jsc-steps__item.is-done .jsc-steps__num {
@@ -126,6 +129,51 @@
 .jsc-subtitle {
 	margin: 24px 0 8px;
 	font-size: 15px;
+}
+
+.jsc-subtitle-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.jsc-subtitle-row .jsc-subtitle {
+	margin: 24px 0 8px;
+}
+
+.jsc-timeformat {
+	display: inline-flex;
+	gap: 4px;
+	padding: 3px;
+	margin-bottom: 10px;
+}
+
+.jsc-timeformat__btn {
+	padding: 3px 7px !important;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--jsc-text) !important;
+	font: inherit;
+	font-weight: 500;
+        font-size: 14px !important;
+	cursor: pointer;
+}
+
+.jsc-timeformat__btn.is-active {
+	background: var(--jsc-accent);
+	color: #fff;
+}
+
+.jsc-timeformat__btn::hover {
+       background: var(--jsc-accent);
+}
+
+/* Time <select> pickers reuse the base select styling but stay compact. */
+.jsc-time {
+	min-width: 0;
 }
 
 .jsc-field {
@@ -192,6 +240,10 @@
 .jsc-form .jsc-list__item:focus-visible {
 	outline: 2px solid var(--jsc-accent);
 	outline-offset: 1px;
+}
+
+.jsc-btn-back { 
+    background-color: var(--jsc-grey) !important;
 }
 
 .jsc-row {
@@ -373,17 +425,14 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding: 4px 8px;
-	border: 1px solid var(--jsc-border);
-	border-radius: 999px;
-	background: var(--jsc-bg-soft);
+	background-style: none;
 	font-size: 13px;
 }
 
 .jsc-daysoff__remove {
 	border: 0;
-	background: none;
-	color: var(--jsc-error);
+	background: none !important;
+	color: var(--jsc-text) !important;;
 	font-size: 15px;
 	line-height: 1;
 	cursor: pointer;
@@ -414,7 +463,7 @@
 
 .jsc-nav {
 	display: flex;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 8px;
 	margin-top: 16px;
 }
@@ -425,8 +474,8 @@
 	gap: 6px;
 	padding: 9px 18px;
 	border-radius: 6px;
-	border: 1px solid var(--jsc-border);
-	background: #fff;
+	border: 1px solid var(--jsc-border) !important;
+	background: var(--jsc-accent);
 	color: var(--jsc-text);
 	font: inherit;
 	font-weight: 600;
@@ -463,12 +512,6 @@
 	color: var(--jsc-error);
 }
 
-.jsc-success {
-	border: 1px solid var(--jsc-success);
-	background: #f0f9f2;
-	border-radius: var(--jsc-radius);
-	padding: 24px;
-}
 
 .jsc-success h3 {
 	margin: 0 0 8px;
